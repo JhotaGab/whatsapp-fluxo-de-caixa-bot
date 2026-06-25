@@ -35,6 +35,50 @@ function doPost(e){
  
 function ok(){ return ContentService.createTextOutput('ok'); }
 
+function processar(de, input){
+  const txt = (input || '').trim();
+ 
+  // encerrar (de qualquer lugar)
+  if (/^(0|sair|encerrar|fim|tchau|finalizar)$/i.test(txt)) return encerrar(de);
+ 
+  const estado = getEstado(de);
+  if (!estado || /^(oi|olá|ola|menu|inicio|início|começar|comecar|cancelar)$/i.test(txt))
+    return menuInicial(de);
+ 
+  switch (estado.step){
+    case 'MENU':          return escolherTipo(de, txt);
+    case 'ENTRADA_INPUT': return lancarEntrada(de, txt);
+    case 'SAIDA_METODO':  return escolherMetodo(de, txt);
+    case 'SAIDA_LOCAL':   return escolherLocal(de, txt, estado.data);
+    case 'SAIDA_VALOR':   return lancarValor(de, txt, estado.data);
+    case 'SAIDA_FATURA':  return definirFatura(de, txt, estado.data);
+    default:              return menuInicial(de);
+  }
+}
+ 
+function menuInicial(de){
+  setEstado(de, { step:'MENU' });
+  enviar(de, 'O que deseja lançar?\n\n1 - Entrada 💰\n2 - Saída 🛒\n0 - Encerrar ❌\n\nDigite o número');
+}
+ 
+function encerrar(de){
+  PropertiesService.getScriptProperties().deleteProperty('estado_'+de);
+  enviar(de, '👋 Chat encerrado.\nMande "oi" quando quiser lançar de novo.');
+}
+ 
+function escolherTipo(de, txt){
+  const t = txt.toLowerCase();
+  if (t==='1' || t==='entrada'){
+    setEstado(de, { step:'ENTRADA_INPUT' });
+    return enviar(de, 'ENTRADA 💰\n\nEnvie: 220 (hoje)\nou: 23/06 220 (dia específico)\n\n0 - Encerrar');
+  }
+  if (t==='2' || t==='saida' || t==='saída'){
+    setEstado(de, { step:'SAIDA_METODO' });
+    return enviar(de, 'SAÍDA 🛒\n\nPagou como?\n1 - Dinheiro\n2 - Crédito\n0 - Encerrar');
+  }
+  return enviar(de, 'Digite 1 (Entrada), 2 (Saída) ou 0 (Encerrar).');
+}
+ 
 // ============ Utilitários ============
 function mesAtual(){ return parseInt(Utilities.formatDate(new Date(), TZ, 'M')); }
  

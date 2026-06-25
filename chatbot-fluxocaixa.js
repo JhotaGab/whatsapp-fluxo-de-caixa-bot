@@ -121,6 +121,49 @@ function parseEntrada(texto){
   if (mes < 1 || mes > 12) return { erro:'Mês inválido' };
   return { dia, mes, valor };
 }
+
+ 
+function listaLocais(abaName){
+  const aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(abaName);
+  if (!aba) return [];
+  const vals = aba.getRange(1, 1, aba.getLastRow()).getValues();
+  let limite = vals.length;
+  for (let i=0;i<vals.length;i++){
+    if (String(vals[i][0]).toLowerCase().indexOf('total de despesas') >= 0){ limite = i; break; }
+  }
+  const out = [];
+  for (let i=2;i<limite;i++){           // a partir da linha 3
+    const nome = String(vals[i][0]).trim();
+    if (nome) out.push({ nome, linha:i+1 });
+  }
+  return out;
+}
+ 
+function acharLocal(abaName, local){
+  const locais = listaLocais(abaName);
+  const alvo = semAcento(local);
+  for (const l of locais) if (semAcento(l.nome) === alvo) return l;
+  for (const l of locais){ const n = semAcento(l.nome); if (n.indexOf(alvo)>=0 || alvo.indexOf(n)>=0) return l; }
+  return null;
+}
+ 
+function separarLocalValorParcelas(txt){
+  let t = txt.toLowerCase().split(/\s+/).filter(Boolean)
+            .filter(w => !['compra','comprei','gasto','gastei','paguei'].includes(w));
+  let parcelas = 1, ip = -1;
+  for (let i=0;i<t.length;i++){
+    const m = t[i].match(/^(\d+)x$/);
+    if (m){ parcelas = parseInt(m[1]); ip = i; break; }
+  }
+  if (ip >= 0) t.splice(ip, 1);
+ 
+  let valor = null, iv = -1;
+  for (let i=t.length-1;i>=0;i--){
+    if (/\d/.test(t[i])){ const n = paraNumero(t[i]); if (!isNaN(n)){ valor=n; iv=i; break; } }
+  }
+  if (iv >= 0) t.splice(iv, 1);
+  return { local: t.join(' ').trim(), valor, parcelas };
+}
  
 // ============ Utilitários ============
 function mesAtual(){ return parseInt(Utilities.formatDate(new Date(), TZ, 'M')); }

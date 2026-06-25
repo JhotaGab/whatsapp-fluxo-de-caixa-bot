@@ -44,4 +44,12 @@ function getEstado(de){
 function setEstado(de, obj){
   PropertiesService.getScriptProperties().setProperty('estado_'+de, JSON.stringify(obj));
 }
- 
+
+function enviar(para, texto){
+  UrlFetchApp.fetch(`https://graph.facebook.com/v22.0/${PHONE_ID}/messages`, {
+    method:'post', contentType:'application/json',
+    headers:{ Authorization:'Bearer '+TOKEN },
+    payload: JSON.stringify({ messaging_product:'whatsapp', to:para, text:{ body:texto } }),
+    muteHttpExceptions:true
+  });
+}

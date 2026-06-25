@@ -78,6 +78,49 @@ function escolherTipo(de, txt){
   }
   return enviar(de, 'Digite 1 (Entrada), 2 (Saída) ou 0 (Encerrar).');
 }
+
+function lancarEntrada(de, txt){
+  const r = parseEntrada(txt);
+  if (r.erro) return enviar(de, r.erro);
+ 
+  const col = r.mes + 1;   // jan=B(2) ... dez=M(13)
+  const aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(ABA_ENTRADA);
+  if (!aba) return enviar(de, `Não achei a aba "${ABA_ENTRADA}".`);
+ 
+  const dias = aba.getRange(1, 1, aba.getLastRow()).getValues();
+  for (let i=0;i<dias.length;i++){
+    if (mesmoDia(dias[i][0], r.dia)){
+      const cel = aba.getRange(i+1, col);
+      const novo = (parseFloat(cel.getValue())||0) + r.valor;
+      cel.setValue(novo);
+      enviar(de, `✅ Entrada dia ${r.dia} (${NOMES[r.mes]}): +${fmt(r.valor)} = ${fmt(novo)}`);
+      return menuInicial(de);
+    }
+  }
+  enviar(de, `Dia ${r.dia} não encontrei na coluna A.`);
+  return menuInicial(de);
+}
+ 
+function parseEntrada(texto){
+  const t = texto.trim().split(/\s+/).filter(Boolean);
+  let dia, mes, valorTok;
+  if (t.length === 1){
+    if (t[0].indexOf('/') >= 0) return { erro:'Faltou o valor. Ex: 23/06 220' };
+    dia = parseInt(Utilities.formatDate(new Date(), TZ, 'd'));
+    mes = mesAtual();
+    valorTok = t[0];
+  } else {
+    const md = t[0].match(/^(\d{1,2})\/(\d{1,2})(?:\/\d{2,4})?$/);
+    const dn = t[0].match(/^(\d{1,2})$/);
+    if (md){ dia=parseInt(md[1]); mes=parseInt(md[2]); valorTok=t[1]; }
+    else if (dn){ dia=parseInt(dn[1]); mes=mesAtual(); valorTok=t[1]; }
+    else return { erro:'Formato: 220   ou   23/06 220' };
+  }
+  const valor = paraNumero(valorTok);
+  if (isNaN(valor)) return { erro:'Valor inválido. Ex: 220 ou 23/06 220' };
+  if (mes < 1 || mes > 12) return { erro:'Mês inválido' };
+  return { dia, mes, valor };
+}
  
 // ============ Utilitários ============
 function mesAtual(){ return parseInt(Utilities.formatDate(new Date(), TZ, 'M')); }

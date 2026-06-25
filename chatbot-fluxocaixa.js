@@ -10,6 +10,7 @@ const ABA_DINHEIRO = 'Dinheiro';
 
 const NOMES = ['','jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 
+// ============ Webhook ============
 function doGet(e){
   const p = e.parameter;
   if (p['hub.verify_token'] === VERIFY_TOKEN)
@@ -34,7 +35,8 @@ function doPost(e){
 }
  
 function ok(){ return ContentService.createTextOutput('ok'); }
-
+ 
+// ============ Conversa ============
 function processar(de, input){
   const txt = (input || '').trim();
  
@@ -78,7 +80,8 @@ function escolherTipo(de, txt){
   }
   return enviar(de, 'Digite 1 (Entrada), 2 (Saída) ou 0 (Encerrar).');
 }
-
+ 
+// ============ ENTRADA (aba Entradas, jan=B) ============
 function lancarEntrada(de, txt){
   const r = parseEntrada(txt);
   if (r.erro) return enviar(de, r.erro);
@@ -121,8 +124,99 @@ function parseEntrada(texto){
   if (mes < 1 || mes > 12) return { erro:'Mês inválido' };
   return { dia, mes, valor };
 }
-
  
+// ============ SAÍDA ============
+function escolherMetodo(de, txt){
+  const t = txt.toLowerCase();
+  let metodo, aba;
+  if (t==='1' || t.indexOf('dinheiro')>=0){ metodo='Dinheiro'; aba=ABA_DINHEIRO; }
+  else if (t==='2' || t.indexOf('cred')>=0 || t.indexOf('créd')>=0){ metodo='Crédito'; aba=ABA_CREDITO; }
+  else return enviar(de, 'Digite 1 (Dinheiro), 2 (Crédito) ou 0 (Encerrar).');
+ 
+  setEstado(de, { step:'SAIDA_LOCAL', data:{ metodo, aba } });
+  const lista = listaLocais(aba).map(l=>l.nome).join(', ') || '(nenhum)';
+  const extra = metodo==='Crédito' ? '\nParcelado: shopee 258,90 5x' : '';
+  enviar(de, `SAÍDA - ${metodo} 🛒\n\nLocais disponíveis (só estes):\n${lista}\n\nEnvie: local valor${extra}\nEx: shopee 99,16`);
+}
+ 
+function escolherLocal(de, txt, data){
+  const p = separarLocalValorParcelas(txt);
+  if (!p.local) return enviar(de, 'Não entendi o local. Ex: shopee 99,16');
+ 
+  const achado = acharLocal(data.aba, p.local);
+  if (!achado){
+    const lista = listaLocais(data.aba).map(l=>l.nome).join(', ');
+    return enviar(de, `❌ "${p.local}" não está na lista.\n\nUse um destes:\n${lista}`);
+  }
+  data.local = achado.nome;
+  data.linha = achado.linha;
+  data.parcelas = (data.metodo === 'Crédito') ? p.parcelas : 1; // parcelamento só no crédito
+ 
+  if (p.valor === null || isNaN(p.valor)){
+    setEstado(de, { step:'SAIDA_VALOR', data });
+    const obs = data.parcelas > 1 ? ` (em ${data.parcelas}x)` : '';
+    return enviar(de, `Local: ${achado.nome}.\nQual o valor?${obs} Ex: 99,16`);
+  }
+  data.valor = p.valor;
+  return aposValor(de, data);
+}
+ 
+function lancarValor(de, txt, data){
+  const valor = paraNumero(txt.trim().split(/\s+/)[0]);
+  if (isNaN(valor)) return enviar(de, 'Valor inválido. Ex: 99,16');
+  data.valor = valor;
+  return aposValor(de, data);
+}
+ 
+// decide: crédito pergunta fatura; dinheiro grava no mês atual
+function aposValor(de, data){
+  if (data.metodo === 'Crédito'){
+    setEstado(de, { step:'SAIDA_FATURA', data });
+    const obs = data.parcelas > 1
+      ? `\n(${data.parcelas}x de ${fmt(round2(data.valor/data.parcelas))}, a partir do mês escolhido)`
+      : '';
+    return enviar(de, `Entra em qual fatura?${obs}\n1 - Esta (mês atual)\n2 - Próxima\n0 - Encerrar`);
+  }
+  // Dinheiro
+  enviar(de, gravarParcelado(data.aba, data.linha, data.local, 'Dinheiro', data.valor, 1, mesAtual()));
+  return menuInicial(de);
+}
+ 
+function definirFatura(de, txt, data){
+  const t = String(txt).toLowerCase();
+  let inicio = mesAtual();
+  if (t==='2' || t.indexOf('prox')>=0 || t.indexOf('próx')>=0) inicio = inicio + 1;
+  if (inicio > 12) inicio = 12;
+  enviar(de, gravarParcelado(data.aba, data.linha, data.local, 'Crédito', data.valor, data.parcelas, inicio));
+  return menuInicial(de);
+}
+ 
+// grava 1x ou Nx (divide o valor total nas parcelas), a partir de mesInicial
+function gravarParcelado(abaName, linha, local, metodo, total, parcelas, mesInicial){
+  const aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(abaName);
+  const parcela = round2(total / parcelas);
+  const ultima  = round2(total - parcela * (parcelas - 1)); // ajuste de centavos
+  let feitas = 0, ultimoMes = mesInicial;
+ 
+  for (let i=0;i<parcelas;i++){
+    const mes = mesInicial + i;
+    if (mes > 12) break;                 // não passa de dezembro
+    const col = mes + 2;                 // jan=C(3) ... dez=N(14)
+    const cel = aba.getRange(linha, col);
+    const v = (i === parcelas - 1) ? ultima : parcela;
+    cel.setValue((parseFloat(cel.getValue())||0) + v);
+    feitas++; ultimoMes = mes;
+  }
+ 
+  if (parcelas === 1)
+    return `✅ ${local} (${metodo}) ${NOMES[mesInicial]}: +${fmt(total)}.`;
+ 
+  let msg = `✅ ${local} (${metodo}): ${parcelas}x de ${fmt(parcela)} (total ${fmt(total)})\nFatura ${NOMES[mesInicial]} → ${NOMES[ultimoMes]}.`;
+  if (feitas < parcelas) msg += `\n⚠️ ${parcelas-feitas} parcela(s) passam de dezembro e não couberam.`;
+  return msg;
+}
+ 
+// ============ Locais ============
 function listaLocais(abaName){
   const aba = SpreadsheetApp.getActiveSpreadsheet().getSheetByName(abaName);
   if (!aba) return [];
@@ -198,7 +292,8 @@ function getEstado(de){
 function setEstado(de, obj){
   PropertiesService.getScriptProperties().setProperty('estado_'+de, JSON.stringify(obj));
 }
-
+ 
+// ============ Envio WhatsApp ============
 function enviar(para, texto){
   UrlFetchApp.fetch(`https://graph.facebook.com/v22.0/${PHONE_ID}/messages`, {
     method:'post', contentType:'application/json',

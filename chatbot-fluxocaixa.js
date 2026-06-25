@@ -9,3 +9,39 @@ const ABA_DINHEIRO = 'Dinheiro';
 
 
 const NOMES = ['','jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+
+ 
+// ============ Utilitários ============
+function mesAtual(){ return parseInt(Utilities.formatDate(new Date(), TZ, 'M')); }
+ 
+function mesmoDia(celula, dia){
+  if (celula instanceof Date) return celula.getDate() === parseInt(dia);
+  const a = parseInt(celula), b = parseInt(dia);
+  if (!isNaN(a) && !isNaN(b)) return a === b;
+  return String(celula).trim() === String(dia).trim();
+}
+ 
+function paraNumero(s){
+  s = String(s).trim();
+  if (s.indexOf(',') >= 0) return parseFloat(s.replace(/\./g,'').replace(',','.'));
+  return parseFloat(s);
+}
+ 
+function semAcento(s){
+  return String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim();
+}
+ 
+function round2(n){ return Math.round(n*100)/100; }
+ 
+function fmt(n){
+  return Number(n).toLocaleString('pt-BR', { minimumFractionDigits:2, maximumFractionDigits:2 });
+}
+ 
+function getEstado(de){
+  const raw = PropertiesService.getScriptProperties().getProperty('estado_'+de);
+  return raw ? JSON.parse(raw) : null;
+}
+function setEstado(de, obj){
+  PropertiesService.getScriptProperties().setProperty('estado_'+de, JSON.stringify(obj));
+}
+ 

@@ -1,4 +1,4 @@
-# 💰 Bot Financeiro WhatsApp
+#  Bot Financeiro WhatsApp
 
 Chatbot de WhatsApp que registra entradas e saídas direto numa planilha do Google Sheets. Você manda uma mensagem, ele anota.
 
@@ -6,7 +6,7 @@ Feito com **Google Apps Script** + **Google Sheets** + **WhatsApp Cloud API**. S
 
 ---
 
-## ✨ Funcionalidades
+##  Funcionalidades
 
 - Registro de **entradas** (receitas) por dia.
 - Registro de **saídas** em **Dinheiro** ou **Crédito**.
@@ -19,7 +19,7 @@ Feito com **Google Apps Script** + **Google Sheets** + **WhatsApp Cloud API**. S
 
 ---
 
-## 🧩 Como funciona
+##  Como funciona
 
 ```
 WhatsApp  →  Webhook (Apps Script)  →  grava na planilha  →  responde
@@ -29,7 +29,7 @@ A Meta envia cada mensagem para o webhook (Web App do Apps Script). O script lê
 
 ---
 
-## 📐 Estrutura da planilha
+##  Estrutura da planilha
 
 Três abas no mesmo arquivo:
 
@@ -43,7 +43,7 @@ Nas abas de saída, os locais já devem existir na coluna A. O bot não cria loc
 
 ---
 
-## 🚀 Instalação
+##  Instalação
 
 ### 1. Planilha + Apps Script
 
@@ -74,7 +74,7 @@ Nas abas de saída, os locais já devem existir na coluna A. O bot não cria loc
 
 ---
 
-## ⚙️ Configuração
+##  Configuração
 
 Edite o topo do arquivo:
 
@@ -93,7 +93,7 @@ const ABA_DINHEIRO = 'Dinheiro';
 
 ---
 
-## 💬 Uso
+##  Uso
 
 Mande `oi` para abrir o menu.
 
@@ -112,7 +112,7 @@ Aceita centavos com vírgula (`220,50`) e ignora acento no local (`assai` acha "
 
 ---
 
-## ⚠️ Observações
+##  Observações
 
 - **Número de teste:** envia só para ~5 números cadastrados, e o token expira a cada 24h.
 - **Produção:** use um **chip separado**. O número do Cloud API não funciona no WhatsApp normal ao mesmo tempo.
@@ -120,7 +120,7 @@ Aceita centavos com vírgula (`220,50`) e ignora acento no local (`assai` acha "
 
 ---
 
-## 🗺️ Próximos passos
+##  Próximos passos
 
 - [ ] Criar local novo automaticamente.
 - [ ] Mostrar total do mês ao registrar.
@@ -128,6 +128,6 @@ Aceita centavos com vírgula (`220,50`) e ignora acento no local (`assai` acha "
 
 ---
 
-## 📄 Licença
+##  Licença
 
 MIT — use e modifique à vontade.
